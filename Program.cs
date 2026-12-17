@@ -22,26 +22,48 @@ if (!Directory.Exists(pasta))
     return; // encerra o programa
 }
 
-// 3) LER OS ARQUIVOS
+// 3) PERGUNTAR SE DEVE INCLUIR SUBPASTAS
+// ToLower() deixa a resposta minúscula, assim "S" e "s" funcionam igual.
+Console.Write("Incluir subpastas? (s/n): ");
+bool incluirSubpastas = Console.ReadLine()?.Trim().ToLower() == "s";
+
+// 4) LER OS ARQUIVOS
+// EnumerationOptions são as "configurações" da busca:
+//  - RecurseSubdirectories: entra nas subpastas (e nas subpastas delas...)
+//  - IgnoreInaccessible: pula pastas sem permissão em vez de dar erro
+var opcoes = new EnumerationOptions
+{
+    RecurseSubdirectories = incluirSubpastas,
+    IgnoreInaccessible = true
+};
+
 // DirectoryInfo representa uma pasta; GetFiles devolve a lista de arquivos dela.
 var info = new DirectoryInfo(pasta);
-FileInfo[] arquivos = info.GetFiles();
+// .Where(...) é um filtro: só fica quem passar no teste.
+// Aqui deixamos de fora os relatórios que este próprio programa gerou antes.
+FileInfo[] arquivos = info.GetFiles("*", opcoes)
+    .Where(a => !(a.Name.StartsWith("relatorio_") && a.Extension == ".csv"))
+    .ToArray();
 
 Console.WriteLine();
 Console.WriteLine($"Relatório da pasta: {pasta}");
+Console.WriteLine($"Subpastas incluídas: {(incluirSubpastas ? "sim" : "não")}");
 Console.WriteLine($"Total de arquivos: {arquivos.Length}");
 Console.WriteLine(new string('-', 80));
 
-// 4) MOSTRAR CADA ARQUIVO
+// 5) MOSTRAR CADA ARQUIVO
 // "foreach" repete o bloco uma vez para cada arquivo da lista.
-// {valor,-40} = alinha à esquerda ocupando 40 caracteres (deixa em colunas).
-Console.WriteLine($"{"Nome",-40} {"Tamanho",12} {"Modificado em",20}");
+// {valor,-50} = alinha à esquerda ocupando 50 caracteres (deixa em colunas).
+// Path.GetRelativePath mostra o caminho a partir da pasta escolhida,
+// ex.: "fotos\ferias\praia.jpg" em vez do caminho completo enorme.
+Console.WriteLine($"{"Arquivo",-50} {"Tamanho",12} {"Modificado em",20}");
 foreach (FileInfo arquivo in arquivos)
 {
-    Console.WriteLine($"{Encurtar(arquivo.Name, 40),-40} {FormatarTamanho(arquivo.Length),12} {arquivo.LastWriteTime,20:dd/MM/yyyy HH:mm}");
+    string caminhoRelativo = Path.GetRelativePath(pasta, arquivo.FullName);
+    Console.WriteLine($"{Encurtar(caminhoRelativo, 50),-50} {FormatarTamanho(arquivo.Length),12} {arquivo.LastWriteTime,20:dd/MM/yyyy HH:mm}");
 }
 
-// 5) RESUMO POR EXTENSÃO (.pdf, .docx, ...)
+// 6) RESUMO POR EXTENSÃO (.pdf, .docx, ...)
 // Aqui usamos LINQ: um jeito de "perguntar coisas" para uma lista.
 // GroupBy junta os arquivos com a mesma extensão.
 Console.WriteLine();
@@ -56,12 +78,14 @@ foreach (var grupo in grupos)
     Console.WriteLine($"  {grupo.Key,-15} {grupo.Count(),5} arquivo(s)   {FormatarTamanho(tamanhoTotal),12}");
 }
 
-// 6) SALVAR O RELATÓRIO EM CSV (abre no Excel)
+// 7) SALVAR O RELATÓRIO EM CSV (abre no Excel)
 string caminhoCsv = Path.Combine(pasta, $"relatorio_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
-var linhas = new List<string> { "Nome;Extensao;TamanhoBytes;ModificadoEm" };
+var linhas = new List<string> { "Nome;Pasta;Extensao;TamanhoBytes;ModificadoEm" };
 foreach (FileInfo arquivo in arquivos)
 {
-    linhas.Add($"{arquivo.Name};{arquivo.Extension};{arquivo.Length};{arquivo.LastWriteTime:dd/MM/yyyy HH:mm}");
+    // Pasta onde o arquivo está, relativa à pasta escolhida ("." = a própria pasta).
+    string subpasta = Path.GetRelativePath(pasta, arquivo.DirectoryName!);
+    linhas.Add($"{arquivo.Name};{subpasta};{arquivo.Extension};{arquivo.Length};{arquivo.LastWriteTime:dd/MM/yyyy HH:mm}");
 }
 File.WriteAllLines(caminhoCsv, linhas, System.Text.Encoding.UTF8);
 
