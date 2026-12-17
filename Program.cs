@@ -78,7 +78,34 @@ foreach (var grupo in grupos)
     Console.WriteLine($"  {grupo.Key,-15} {grupo.Count(),5} arquivo(s)   {FormatarTamanho(tamanhoTotal),12}");
 }
 
-// 7) SALVAR O RELATÓRIO EM CSV (abre no Excel)
+// 7) OS 10 MAIORES ARQUIVOS
+// OrderByDescending ordena do maior para o menor tamanho.
+// Take(10) pega só os 10 primeiros (se houver menos, pega todos).
+Console.WriteLine();
+Console.WriteLine("Os 10 maiores arquivos:");
+var maiores = arquivos
+    .OrderByDescending(a => a.Length)
+    .Take(10);
+
+// "posicao" é um contador: começa em 1 e soma 1 a cada volta (posicao++).
+int posicao = 1;
+foreach (FileInfo arquivo in maiores)
+{
+    string caminhoRelativo = Path.GetRelativePath(pasta, arquivo.FullName);
+    Console.WriteLine($"  {posicao,2}. {Encurtar(caminhoRelativo, 50),-50} {FormatarTamanho(arquivo.Length),12}");
+    posicao++;
+}
+
+// Quanto esses 10 representam do total? Bom para saber onde está o espaço.
+long totalGeral = arquivos.Sum(a => a.Length);
+long totalMaiores = maiores.Sum(a => a.Length);
+if (totalGeral > 0)
+{
+    double percentual = (double)totalMaiores / totalGeral * 100;
+    Console.WriteLine($"  Esses arquivos somam {FormatarTamanho(totalMaiores)} de {FormatarTamanho(totalGeral)} ({percentual:0.#}% do total).");
+}
+
+// 8) SALVAR O RELATÓRIO EM CSV (abre no Excel)
 string caminhoCsv = Path.Combine(pasta, $"relatorio_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
 var linhas = new List<string> { "Nome;Pasta;Extensao;TamanhoBytes;ModificadoEm" };
 foreach (FileInfo arquivo in arquivos)
