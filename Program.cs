@@ -27,6 +27,20 @@ if (!Directory.Exists(pasta))
 Console.Write("Incluir subpastas? (s/n): ");
 bool incluirSubpastas = Console.ReadLine()?.Trim().ToLower() == "s";
 
+// MENU: QUAL RELATÓRIO GERAR?
+Console.WriteLine();
+Console.WriteLine("Qual relatório você quer?");
+Console.WriteLine("  1 - Lista de arquivos (nomes, tamanhos, tipos)");
+Console.WriteLine("  2 - Conteúdo dos documentos (lê .txt, .md, .csv, .pdf, .docx e gera HTML para apresentar)");
+Console.Write("Escolha (1 ou 2): ");
+if (Console.ReadLine()?.Trim() == "2")
+{
+    // O código desse relatório está no arquivo RelatorioConteudo.cs.
+    RelatorioConteudo.Gerar(pasta, incluirSubpastas);
+    return;
+}
+// Se não escolheu 2, segue com o relatório de lista de arquivos, como antes.
+
 // 4) LER OS ARQUIVOS
 // EnumerationOptions são as "configurações" da busca:
 //  - RecurseSubdirectories: entra nas subpastas (e nas subpastas delas...)
@@ -42,7 +56,7 @@ var info = new DirectoryInfo(pasta);
 // .Where(...) é um filtro: só fica quem passar no teste.
 // Aqui deixamos de fora os relatórios que este próprio programa gerou antes.
 FileInfo[] arquivos = info.GetFiles("*", opcoes)
-    .Where(a => !(a.Name.StartsWith("relatorio_") && a.Extension == ".csv"))
+    .Where(a => !RelatorioConteudo.EhRelatorioGerado(a))
     .ToArray();
 
 Console.WriteLine();
