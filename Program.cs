@@ -31,7 +31,7 @@ bool incluirSubpastas = Console.ReadLine()?.Trim().ToLower() == "s";
 Console.WriteLine();
 Console.WriteLine("Qual relatório você quer?");
 Console.WriteLine("  1 - Lista de arquivos (nomes, tamanhos, tipos)");
-Console.WriteLine("  2 - Conteúdo dos documentos (lê .txt, .md, .csv, .pdf, .docx e gera HTML para apresentar)");
+Console.WriteLine($"  2 - Conteúdo dos documentos (lê {LeitorDeConteudo.TiposSuportadosTexto} e gera HTML para apresentar)");
 Console.Write("Escolha (1 ou 2): ");
 if (Console.ReadLine()?.Trim() == "2")
 {

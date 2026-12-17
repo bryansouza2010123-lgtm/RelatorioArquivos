@@ -16,7 +16,8 @@ record Documento(
     string Texto,
     int Palavras,
     List<(string Palavra, int Vezes)> Temas,
-    string Destaque);
+    string Destaque,
+    List<Planilha>? Planilhas);   // só preenchido para arquivos Excel
 
 static class RelatorioConteudo
 {
@@ -29,7 +30,7 @@ static class RelatorioConteudo
         "foi","ser","são","está","estão","tem","têm","ter","seu","sua","seus","suas","ele","ela","eles",
         "elas","isso","isto","este","esta","esse","essa","pelo","pela","pelos","pelas","também","já",
         "não","sim","muito","muita","quando","onde","qual","quais","sobre","entre","até","após","cada",
-        "foram","será","pode","podem","deve","devem","nosso","nossa","the","and","for","with","that",
+        "foram","será","pode","podem","deve","devem","nosso","nossa","verdadeiro","falso","the","and","for","with","that",
         "this","are","was","from","you","your","not","have","has"
     };
 
@@ -63,7 +64,19 @@ static class RelatorioConteudo
             // Um PDF corrompido, por exemplo, não deve derrubar o relatório inteiro.
             try
             {
-                string texto = LeitorDeConteudo.LerTexto(arquivo);
+                // Para Excel, guardamos também as abas, para mostrar como tabelas.
+                // "null" significa "não tem" (os outros tipos não têm abas).
+                List<Planilha>? planilhas = null;
+                string texto;
+                if (arquivo.Extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+                {
+                    planilhas = LeitorDeConteudo.LerPlanilhasExcel(arquivo.FullName);
+                    texto = LeitorDeConteudo.PlanilhasParaTexto(planilhas);
+                }
+                else
+                {
+                    texto = LeitorDeConteudo.LerTexto(arquivo);
+                }
                 List<string> palavras = ExtrairPalavras(texto);
                 documentos.Add(new Documento(
                     Nome: Path.GetRelativePath(pasta, arquivo.FullName),
@@ -71,7 +84,8 @@ static class RelatorioConteudo
                     Texto: texto,
                     Palavras: palavras.Count,
                     Temas: ContarTemas(palavras, 5),
-                    Destaque: ExtrairDestaque(texto)));
+                    Destaque: ExtrairDestaque(texto),
+                    Planilhas: planilhas));
             }
             catch (Exception erro)
             {
@@ -81,7 +95,7 @@ static class RelatorioConteudo
 
         if (documentos.Count == 0)
         {
-            Console.WriteLine("Nenhum documento .txt, .md, .csv, .pdf ou .docx foi encontrado nessa pasta.");
+            Console.WriteLine($"Nenhum documento ({LeitorDeConteudo.TiposSuportadosTexto}) foi encontrado nessa pasta.");
             return;
         }
 
@@ -184,6 +198,7 @@ static class RelatorioConteudo
               .doc h3 { margin:0 0 6px; }
               .selo { display:inline-block; background:#e0ebf7; color:#1e3a5f; font-size:12px; font-weight:700; padding:2px 8px; border-radius:10px; margin-right:6px; }
               .doc .destaque { font-style:italic; color:#374151; border-left:3px solid #d0d7e2; padding-left:12px; line-height:1.5; }
+              .doc h4 { margin:18px 0 0; color:#1e3a5f; }
               table { border-collapse:collapse; margin-top:10px; font-size:13px; }
               th, td { border:1px solid #d0d7e2; padding:4px 10px; text-align:left; }
               th { background:#e0ebf7; }
@@ -236,7 +251,16 @@ static class RelatorioConteudo
                 sb.Append($"<p><b>Temas:</b> {H(string.Join(", ", doc.Temas.Select(t => t.Palavra)))}</p>");
 
             // CSV ganha uma prévia em tabela; os outros, um trecho de destaque.
-            if (doc.Tipo == "CSV")
+            if (doc.Planilhas != null)
+            {
+                // Excel: uma tabela para cada aba.
+                foreach (var aba in doc.Planilhas)
+                {
+                    sb.Append($"<h4>Aba: {H(aba.Nome)}</h4>");
+                    sb.Append(TabelaHtml(aba.Linhas));
+                }
+            }
+            else if (doc.Tipo == "CSV")
                 sb.Append(TabelaCsv(doc.Texto));
             else if (doc.Destaque.Length > 0)
                 sb.Append($"""<p class="destaque">{H(doc.Destaque)}</p>""");
@@ -260,29 +284,41 @@ static class RelatorioConteudo
         return sb.ToString();
     }
 
-    // Mostra as 5 primeiras linhas de um CSV como tabela, e quantas linhas/colunas ele tem.
+    // Transforma o texto de um CSV em linhas e células, e mostra como tabela.
     // Simplificação: não trata vírgulas dentro de aspas.
     static string TabelaCsv(string texto)
     {
-        static string H(string s) => WebUtility.HtmlEncode(s);
-
         var linhas = texto.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(l => l.TrimEnd('\r')).ToList();
         if (linhas.Count == 0) return "";
 
         // Descobre o separador: o que aparecer mais na primeira linha, ";" ou ",".
         char sep = linhas[0].Count(c => c == ';') >= linhas[0].Count(c => c == ',') ? ';' : ',';
-        var cabecalho = linhas[0].Split(sep);
+        return TabelaHtml(linhas.Select(l => l.Split(sep)).ToList());
+    }
+
+    // Monta uma tabela HTML com o cabeçalho e as 5 primeiras linhas de dados.
+    // Serve tanto para CSV quanto para cada aba do Excel: escrevemos uma vez, usamos duas.
+    static string TabelaHtml(List<string[]> linhas)
+    {
+        static string H(string s) => WebUtility.HtmlEncode(s);
+        if (linhas.Count == 0) return "<p><i>(sem dados)</i></p>";
+
+        var cabecalho = linhas[0];
+        // Algumas linhas podem ter mais ou menos células; usamos a maior largura.
+        int colunas = linhas.Take(6).Max(l => l.Length);
 
         var sb = new StringBuilder();
-        sb.Append($"<p><b>{linhas.Count - 1}</b> linha(s) de dados e <b>{cabecalho.Length}</b> coluna(s): {H(string.Join(", ", cabecalho))}</p>");
+        sb.Append($"<p><b>{linhas.Count - 1}</b> linha(s) de dados e <b>{cabecalho.Length}</b> coluna(s): {H(string.Join(", ", cabecalho.Where(c => c != "")))}</p>");
         sb.Append("<table><tr>");
-        foreach (var c in cabecalho) sb.Append($"<th>{H(c)}</th>");
+        for (int i = 0; i < colunas; i++)
+            sb.Append($"<th>{H(i < cabecalho.Length ? cabecalho[i] : "")}</th>");
         sb.Append("</tr>");
         foreach (var linha in linhas.Skip(1).Take(5))
         {
             sb.Append("<tr>");
-            foreach (var c in linha.Split(sep)) sb.Append($"<td>{H(c)}</td>");
+            for (int i = 0; i < colunas; i++)
+                sb.Append($"<td>{H(i < linha.Length ? linha[i] : "")}</td>");
             sb.Append("</tr>");
         }
         sb.Append("</table>");
