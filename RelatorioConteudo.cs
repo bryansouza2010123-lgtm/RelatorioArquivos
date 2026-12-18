@@ -43,12 +43,18 @@ static class RelatorioConteudo
         return Regex.IsMatch(arquivo.Name, @"^relatorio_(conteudo_)?\d{8}_\d{6}\.(csv|html)$");
     }
 
-    public static void Gerar(string pasta, bool incluirSubpastas)
+    public static void Gerar(string pasta, bool incluirSubpastas, HashSet<string> filtro)
     {
+        // Se o filtro pediu um tipo que este relatório não sabe ler (ex.: .png), avisamos logo.
+        var naoSuportados = filtro.Where(e => !LeitorDeConteudo.ExtensoesSuportadas.Contains(e)).ToList();
+        if (naoSuportados.Count > 0)
+            Console.WriteLine($"Aviso: o relatório de conteúdo não lê {string.Join(", ", naoSuportados)}. Esses arquivos serão ignorados.");
+
         // ---------- 1) ENCONTRAR OS DOCUMENTOS ----------
         var opcoes = new EnumerationOptions { RecurseSubdirectories = incluirSubpastas, IgnoreInaccessible = true };
         var todos = new DirectoryInfo(pasta).GetFiles("*", opcoes)
-            .Where(a => !EhRelatorioGerado(a))   // não ler nossos próprios relatórios
+            .Where(a => !EhRelatorioGerado(a))             // não ler nossos próprios relatórios
+            .Where(a => FiltroDeTipos.Aceita(filtro, a))   // só os tipos escolhidos
             .ToList();
 
         var suportados = todos.Where(a => LeitorDeConteudo.ExtensoesSuportadas.Contains(a.Extension)).ToList();
@@ -95,12 +101,12 @@ static class RelatorioConteudo
 
         if (documentos.Count == 0)
         {
-            Console.WriteLine($"Nenhum documento ({LeitorDeConteudo.TiposSuportadosTexto}) foi encontrado nessa pasta.");
+            Console.WriteLine($"Nenhum documento legível foi encontrado nessa pasta (tipos lidos: {LeitorDeConteudo.TiposSuportadosTexto}; filtro: {FiltroDeTipos.Descrever(filtro)}).");
             return;
         }
 
         // ---------- 3) MONTAR O HTML ----------
-        string html = MontarHtml(pasta, documentos, ignorados, comErro);
+        string html = MontarHtml(pasta, documentos, ignorados, comErro, filtro);
         string caminho = Path.Combine(pasta, $"relatorio_conteudo_{DateTime.Now:yyyyMMdd_HHmmss}.html");
         File.WriteAllText(caminho, html, Encoding.UTF8);
 
@@ -158,7 +164,7 @@ static class RelatorioConteudo
     //  MONTAGEM DO HTML
     //  StringBuilder é como um "caderno" onde vamos escrevendo o HTML aos poucos.
     // ============================================================
-    static string MontarHtml(string pasta, List<Documento> docs, List<string> ignorados, List<string> comErro)
+    static string MontarHtml(string pasta, List<Documento> docs, List<string> ignorados, List<string> comErro, HashSet<string> filtro)
     {
         // Atalho para proteger textos dentro do HTML (ex.: transforma "<" em "&lt;").
         static string H(string s) => WebUtility.HtmlEncode(s);
@@ -213,6 +219,7 @@ static class RelatorioConteudo
             <header>
               <h1>Relatório de Conteúdo</h1>
               <p>Pasta: {{H(pasta)}}</p>
+              <p>Tipos incluídos: {{H(FiltroDeTipos.Descrever(filtro))}}</p>
               <p>Gerado em {{DateTime.Now:dd/MM/yyyy 'às' HH:mm}}</p>
             </header>
 

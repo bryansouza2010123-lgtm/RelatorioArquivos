@@ -27,6 +27,9 @@ if (!Directory.Exists(pasta))
 Console.Write("Incluir subpastas? (s/n): ");
 bool incluirSubpastas = Console.ReadLine()?.Trim().ToLower() == "s";
 
+// PERGUNTAR O FILTRO DE TIPOS (o código está em FiltroDeTipos.cs)
+HashSet<string> filtro = FiltroDeTipos.Perguntar();
+
 // MENU: QUAL RELATÓRIO GERAR?
 Console.WriteLine();
 Console.WriteLine("Qual relatório você quer?");
@@ -36,7 +39,7 @@ Console.Write("Escolha (1 ou 2): ");
 if (Console.ReadLine()?.Trim() == "2")
 {
     // O código desse relatório está no arquivo RelatorioConteudo.cs.
-    RelatorioConteudo.Gerar(pasta, incluirSubpastas);
+    RelatorioConteudo.Gerar(pasta, incluirSubpastas, filtro);
     return;
 }
 // Se não escolheu 2, segue com o relatório de lista de arquivos, como antes.
@@ -57,11 +60,13 @@ var info = new DirectoryInfo(pasta);
 // Aqui deixamos de fora os relatórios que este próprio programa gerou antes.
 FileInfo[] arquivos = info.GetFiles("*", opcoes)
     .Where(a => !RelatorioConteudo.EhRelatorioGerado(a))
+    .Where(a => FiltroDeTipos.Aceita(filtro, a))   // só os tipos escolhidos
     .ToArray();
 
 Console.WriteLine();
 Console.WriteLine($"Relatório da pasta: {pasta}");
 Console.WriteLine($"Subpastas incluídas: {(incluirSubpastas ? "sim" : "não")}");
+Console.WriteLine($"Tipos incluídos: {FiltroDeTipos.Descrever(filtro)}");
 Console.WriteLine($"Total de arquivos: {arquivos.Length}");
 Console.WriteLine(new string('-', 80));
 
