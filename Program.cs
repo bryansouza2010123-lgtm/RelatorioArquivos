@@ -12,6 +12,12 @@
 System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
 
+// O console do Windows ainda usa por padrão uma codificação antiga (página de código 850).
+// Sem isto, acentos podem sair trocados ("Relat�rio") e caminhos com acento
+// (ex.: "Área de Trabalho") podem ser lidos errado. UTF-8 = padrão atual.
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+Console.InputEncoding = System.Text.Encoding.UTF8;
+
 // Guarda a última pasta usada, para oferecer de novo na próxima volta do menu.
 // Começa com a pasta Documentos.
 string ultimaPasta = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);

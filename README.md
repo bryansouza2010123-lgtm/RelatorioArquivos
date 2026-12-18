@@ -69,6 +69,20 @@ Ele faz dois tipos de relatório:
 
    No filtro, vários formatos funcionam: `pdf, docx`, `.PDF;.docx` ou `pdf docx`.
 
+## Gerar o executável (.exe)
+
+Para usar o programa com dois cliques, sem `dotnet run`, gere o executável:
+
+```
+dotnet publish RelatorioArquivos.csproj -p:PublishProfile=Executavel
+```
+
+Ele é criado em `bin\Executavel\RelatorioArquivos.exe`. É um arquivo único, com cerca de 38 MB, que já leva o .NET dentro. Por isso funciona em qualquer Windows 64 bits, mesmo sem o .NET instalado. Basta copiar o `.exe` para onde quiser.
+
+A configuração fica em `Properties/PublishProfiles/Executavel.pubxml`.
+
+> Ao abrir um `.exe` recebido de outra pessoa, o Windows pode mostrar o aviso "O Windows protegeu o computador" (SmartScreen). Isso acontece porque o programa não tem assinatura digital. Clique em **Mais informações** e depois em **Executar assim mesmo**.
+
 ## Onde ficam os relatórios
 
 Os relatórios são salvos **dentro da pasta analisada**:
