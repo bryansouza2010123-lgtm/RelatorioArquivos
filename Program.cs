@@ -54,17 +54,44 @@ while (true)
     Console.Write("Incluir subpastas? (s/n): ");
     bool incluirSubpastas = Console.ReadLine()?.Trim().ToLower() == "s";
 
-    HashSet<string> filtro = FiltroDeTipos.Perguntar(); // código em FiltroDeTipos.cs
+    Console.Write("Filtrar por tipo? Digite as extensões (ex.: pdf, docx) ou Enter para todos: ");
+    HashSet<string> filtro = FiltroDeTipos.Interpretar(Console.ReadLine() ?? "");
 
     // GERAR O RELATÓRIO
+    // A lógica fica no projeto Nucleo; aqui só mostramos o resultado na tela.
     // try/catch: se algo der errado (ex.: sem permissão para salvar o arquivo),
     // mostramos o erro e voltamos ao menu, em vez de fechar o programa.
     try
     {
+        Console.WriteLine();
+        string? caminhoHtml;
         if (escolha == "1")
-            RelatorioLista.Gerar(pasta, incluirSubpastas, filtro);
+        {
+            ResultadoLista resultado = RelatorioLista.Gerar(pasta, incluirSubpastas, filtro);
+            Console.Write(resultado.Resumo);
+            Console.WriteLine();
+            Console.WriteLine($"Relatório salvo em: {resultado.CaminhoCsv}");
+            Console.WriteLine($"Relatório salvo em: {resultado.CaminhoHtml}");
+            caminhoHtml = resultado.CaminhoHtml;
+        }
         else
-            RelatorioConteudo.Gerar(pasta, incluirSubpastas, filtro);
+        {
+            // O último argumento é a função de progresso: cada aviso vira uma linha na tela.
+            ResultadoConteudo resultado = RelatorioConteudo.Gerar(pasta, incluirSubpastas, filtro,
+                aviso => Console.WriteLine($"  {aviso}"));
+            Console.WriteLine();
+            Console.Write(resultado.Resumo);
+            if (resultado.CaminhoHtml != null)
+                Console.WriteLine($"Relatório salvo em: {resultado.CaminhoHtml}");
+            caminhoHtml = resultado.CaminhoHtml;
+        }
+
+        if (caminhoHtml != null)
+        {
+            Console.Write("Abrir no navegador agora? (s/n): ");
+            if (Console.ReadLine()?.Trim().ToLower() == "s")
+                HtmlComum.Abrir(caminhoHtml);
+        }
     }
     catch (Exception erro)
     {

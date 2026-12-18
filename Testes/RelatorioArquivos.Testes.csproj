@@ -19,7 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RelatorioArquivos.csproj" />
+    <!-- Os testes conferem a LÓGICA, que fica no núcleo. -->
+    <ProjectReference Include="..\Nucleo\RelatorioArquivos.Nucleo.csproj" />
   </ItemGroup>
 
 </Project>

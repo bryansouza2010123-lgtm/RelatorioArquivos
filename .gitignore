@@ -194,7 +194,7 @@ publish/
 # but database connection strings (with potential passwords) will be unencrypted
 *.pubxml
 # Exceção: este perfil só tem configurações do executável (sem senhas), então vai para o Git.
-!Properties/PublishProfiles/Executavel.pubxml
+!Janela/Properties/PublishProfiles/Executavel.pubxml
 *.publishproj
 
 # Microsoft Azure Web App publish settings. Comment the next line if you want to

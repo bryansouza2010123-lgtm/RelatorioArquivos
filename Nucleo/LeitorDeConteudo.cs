@@ -9,14 +9,14 @@ using System.Xml.Linq;         // para ler XML
 using UglyToad.PdfPig;         // biblioteca PdfPig, que lê PDFs
 
 // Uma aba de planilha: o nome dela e suas linhas (cada linha é uma lista de células).
-record Planilha(string Nome, List<string[]> Linhas);
+public record Planilha(string Nome, List<string[]> Linhas);
 
 // "enum" é uma lista fechada de opções com nome.
 // Fica muito mais legível escrever TipoDeData.Hora do que usar números soltos (0, 1, 2...).
 public enum TipoDeData { NaoEData, Data, Hora, DataHora }
 
 // "static class" = uma classe que só agrupa funções; não precisamos criar objetos dela.
-static class LeitorDeConteudo
+public static class LeitorDeConteudo
 {
     // Lista dos tipos que sabemos ler. "HashSet" é uma lista sem repetição, rápida para consultar.
     public static readonly HashSet<string> ExtensoesSuportadas =

@@ -1,14 +1,14 @@
 // ============================================================
 //  HtmlComum
 //  Partes de HTML usadas pelos DOIS relatórios (lista e conteúdo):
-//  o visual (CSS), o início e o fim da página, e a pergunta
-//  "abrir no navegador". Assim os dois relatórios ficam com a
-//  mesma cara, e uma mudança de estilo vale para os dois.
+//  o visual (CSS), o início e o fim da página, e abrir no navegador.
+//  Assim os dois relatórios ficam com a mesma cara, e uma mudança
+//  de estilo vale para os dois.
 // ============================================================
 using System.Diagnostics;   // para abrir o navegador
 using System.Net;           // WebUtility.HtmlEncode
 
-static class HtmlComum
+public static class HtmlComum
 {
     // Protege textos dentro do HTML: transforma "<" em "&lt;", "&" em "&amp;" etc.
     // Sem isso, um arquivo chamado "R&D.txt" ou "<teste>" poderia quebrar a página.
@@ -83,14 +83,11 @@ static class HtmlComum
     internal static string Cartao(string numero, string rotulo) =>
         $"""<div class="cartao"><div class="numero">{H(numero)}</div><div class="rotulo">{H(rotulo)}</div></div>""";
 
-    // Pergunta se quer abrir o arquivo e, se sim, abre no programa padrão (o navegador).
-    internal static void PerguntarSeAbre(string caminho)
+    // Abre o arquivo no programa padrão do Windows (para .html, o navegador).
+    // A PERGUNTA "quer abrir?" fica na interface (console ou janela), não aqui.
+    public static void Abrir(string caminho)
     {
-        Console.Write("Abrir no navegador agora? (s/n): ");
-        if (Console.ReadLine()?.Trim().ToLower() == "s")
-        {
-            // UseShellExecute = true faz o Windows abrir o arquivo com o programa padrão.
-            Process.Start(new ProcessStartInfo(caminho) { UseShellExecute = true });
-        }
+        // UseShellExecute = true faz o Windows abrir o arquivo com o programa padrão.
+        Process.Start(new ProcessStartInfo(caminho) { UseShellExecute = true });
     }
 }

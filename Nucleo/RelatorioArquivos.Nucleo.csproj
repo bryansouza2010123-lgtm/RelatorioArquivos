@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    NÚCLEO: toda a lógica do programa (ler arquivos, montar relatórios),
+    SEM nenhuma tela. É uma "biblioteca de classes" (classlib): não roda
+    sozinha, é usada pelos outros projetos:
+      - RelatorioArquivos.csproj (console)
+      - Janela/RelatorioArquivos.Janela.csproj (janela do Windows)
+      - Testes/RelatorioArquivos.Testes.csproj (testes)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Permite que o projeto de testes use as funções marcadas como "internal". -->
+    <InternalsVisibleTo Include="RelatorioArquivos.Testes" />
+  </ItemGroup>
+
+</Project>

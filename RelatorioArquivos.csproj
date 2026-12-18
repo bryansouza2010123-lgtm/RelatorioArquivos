@@ -1,21 +1,21 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    CONSOLE: a versão de texto do programa (menu com 1, 2, 0).
+    Só cuida da tela; a lógica fica no projeto Nucleo.
+  -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- A pasta Testes é outro projeto: não compilar os arquivos dela junto com o programa. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);Testes/**</DefaultItemExcludes>
+    <!-- As pastas abaixo são OUTROS projetos: não compilar os arquivos delas junto com este. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Testes/**;Nucleo/**;Janela/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="PdfPig" Version="0.1.16" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Permite que o projeto de testes use as funções marcadas como "internal". -->
-    <InternalsVisibleTo Include="RelatorioArquivos.Testes" />
+    <!-- Usa a lógica do núcleo. -->
+    <ProjectReference Include="Nucleo\RelatorioArquivos.Nucleo.csproj" />
   </ItemGroup>
 
 </Project>

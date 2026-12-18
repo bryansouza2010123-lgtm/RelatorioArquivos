@@ -1,20 +1,14 @@
 // ============================================================
 //  FiltroDeTipos
-//  Pergunta quais tipos de arquivo entram no relatório
-//  e diz se um arquivo passa ou não pelo filtro.
-//  Usado pelos dois relatórios (lista e conteúdo).
+//  Interpreta o filtro digitado (ex.: "pdf, docx") e diz se um
+//  arquivo passa ou não por ele. Usado pelos dois relatórios.
+//  Conjunto VAZIO significa "sem filtro": todos os tipos entram.
+//
+//  "public": agora o núcleo é um projeto separado, e só o que é
+//  public pode ser usado pelos outros projetos (console e janela).
 // ============================================================
-static class FiltroDeTipos
+public static class FiltroDeTipos
 {
-    // Pergunta ao usuário e devolve as extensões escolhidas.
-    // Conjunto VAZIO significa "sem filtro": todos os tipos entram.
-    public static HashSet<string> Perguntar()
-    {
-        Console.Write("Filtrar por tipo? Digite as extensões (ex.: pdf, docx) ou Enter para todos: ");
-        string resposta = Console.ReadLine() ?? "";
-        return Interpretar(resposta);
-    }
-
     // Transforma o que foi digitado em extensões padronizadas.
     // Aceita vários jeitos de escrever: "pdf, docx", ".PDF;.docx", "pdf docx"...
     //   - Split quebra o texto nos separadores (vírgula, ponto e vírgula, espaço)

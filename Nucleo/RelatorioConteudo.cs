@@ -17,7 +17,13 @@ record Documento(
     string Destaque,
     List<Planilha>? Planilhas);   // só preenchido para arquivos Excel
 
-static class RelatorioConteudo
+// O que o relatório de conteúdo devolve para quem chamou (console ou janela).
+public record ResultadoConteudo(
+    string? CaminhoHtml,     // null quando nenhum documento pôde ser lido
+    int DocumentosLidos,
+    string Resumo);          // texto pronto para mostrar ao usuário
+
+public static class RelatorioConteudo
 {
     // Palavras muito comuns que não dizem nada sobre o assunto ("de", "que", "para"...).
     // Elas são ignoradas na contagem de temas.
@@ -41,12 +47,19 @@ static class RelatorioConteudo
         return Regex.IsMatch(arquivo.Name, @"^relatorio_(conteudo_)?\d{8}_\d{6}\.(csv|html)$");
     }
 
-    public static void Gerar(string pasta, bool incluirSubpastas, HashSet<string> filtro)
+    // "progresso" é uma FUNÇÃO recebida como parâmetro (Action<string>).
+    // A cada passo chamamos progresso("Lendo X..."), e quem chamou decide onde
+    // mostrar: o console imprime na tela, a janela escreve na caixa de mensagens.
+    // O "?" e o "= null" deixam esse parâmetro opcional (os testes não precisam dele).
+    public static ResultadoConteudo Gerar(string pasta, bool incluirSubpastas, HashSet<string> filtro,
+        Action<string>? progresso = null)
     {
+        var resumo = new StringBuilder();
+
         // Se o filtro pediu um tipo que este relatório não sabe ler (ex.: .png), avisamos logo.
         var naoSuportados = filtro.Where(e => !LeitorDeConteudo.ExtensoesSuportadas.Contains(e)).ToList();
         if (naoSuportados.Count > 0)
-            Console.WriteLine($"Aviso: o relatório de conteúdo não lê {string.Join(", ", naoSuportados)}. Esses arquivos serão ignorados.");
+            resumo.AppendLine($"Aviso: o relatório de conteúdo não lê {string.Join(", ", naoSuportados)}. Esses arquivos foram ignorados.");
 
         // ---------- 1) ENCONTRAR OS DOCUMENTOS ----------
         var opcoes = new EnumerationOptions { RecurseSubdirectories = incluirSubpastas, IgnoreInaccessible = true };
@@ -63,7 +76,8 @@ static class RelatorioConteudo
         var documentos = new List<Documento>();
         foreach (var arquivo in suportados)
         {
-            Console.WriteLine($"  Lendo {arquivo.Name}...");
+            // "?.Invoke": só chama se alguém passou uma função de progresso.
+            progresso?.Invoke($"Lendo {arquivo.Name}...");
             // try/catch: "tente fazer isso; se der erro, não pare o programa, faça aquilo".
             // Um PDF corrompido, por exemplo, não deve derrubar o relatório inteiro.
             try
@@ -99,8 +113,8 @@ static class RelatorioConteudo
 
         if (documentos.Count == 0)
         {
-            Console.WriteLine($"Nenhum documento legível foi encontrado nessa pasta (tipos lidos: {LeitorDeConteudo.TiposSuportadosTexto}; filtro: {FiltroDeTipos.Descrever(filtro)}).");
-            return;
+            resumo.AppendLine($"Nenhum documento legível foi encontrado nessa pasta (tipos lidos: {LeitorDeConteudo.TiposSuportadosTexto}; filtro: {FiltroDeTipos.Descrever(filtro)}).");
+            return new ResultadoConteudo(null, 0, resumo.ToString());
         }
 
         // ---------- 3) MONTAR O HTML ----------
@@ -108,12 +122,11 @@ static class RelatorioConteudo
         string caminho = Path.Combine(pasta, $"relatorio_conteudo_{DateTime.Now:yyyyMMdd_HHmmss}.html");
         File.WriteAllText(caminho, html, Encoding.UTF8);
 
-        Console.WriteLine();
-        Console.WriteLine($"{documentos.Count} documento(s) analisado(s).");
-        if (comErro.Count > 0) Console.WriteLine($"{comErro.Count} arquivo(s) não puderam ser lidos (listados no relatório).");
-        Console.WriteLine($"Relatório salvo em: {caminho}");
-
-        HtmlComum.PerguntarSeAbre(caminho);
+        // ---------- 4) DEVOLVER O RESULTADO ----------
+        resumo.AppendLine($"{documentos.Count} documento(s) analisado(s).");
+        if (comErro.Count > 0)
+            resumo.AppendLine($"{comErro.Count} arquivo(s) não puderam ser lidos (listados no relatório).");
+        return new ResultadoConteudo(caminho, documentos.Count, resumo.ToString());
     }
 
     // ============================================================

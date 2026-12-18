@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    JANELA: o aplicativo com janela do Windows (Windows Forms).
+    Só cuida da tela; a lógica fica no projeto Nucleo.
+  -->
+  <PropertyGroup>
+    <!-- WinExe = aplicativo de janela: abre SEM a tela preta do CMD. -->
+    <OutputType>WinExe</OutputType>
+    <!-- "-windows" porque Windows Forms só existe no Windows. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Nome do .exe gerado: RelatorioArquivos.exe -->
+    <AssemblyName>RelatorioArquivos</AssemblyName>
+    <!-- Texto e botões nítidos em telas com zoom (125%, 150%...). -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Usa a lógica do núcleo. -->
+    <ProjectReference Include="..\Nucleo\RelatorioArquivos.Nucleo.csproj" />
+  </ItemGroup>
+
+</Project>

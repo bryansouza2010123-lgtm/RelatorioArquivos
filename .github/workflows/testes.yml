@@ -34,8 +34,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Compilar o programa
+      - name: Compilar o programa de console
         run: dotnet build RelatorioArquivos.csproj
+
+      # A janela (Windows Forms) só existe no Windows: este passo roda só lá.
+      - name: Compilar o aplicativo com janela
+        if: runner.os == 'Windows'
+        run: dotnet build Janela
 
       - name: Rodar os testes
         run: dotnet test Testes --logger "console;verbosity=normal"
