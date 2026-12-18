@@ -129,7 +129,7 @@ static class RelatorioConteudo
 
     // Separa o texto em palavras.
     // A Regex \p{L}+ significa "uma ou mais letras seguidas" (inclui acentos: ç, ã, é...).
-    static List<string> ExtrairPalavras(string texto)
+    internal static List<string> ExtrairPalavras(string texto)
     {
         return Regex.Matches(texto, @"\p{L}+")
             .Select(m => m.Value.ToLower())
@@ -137,7 +137,7 @@ static class RelatorioConteudo
     }
 
     // Conta quais palavras mais aparecem, ignorando as muito comuns e as muito curtas.
-    static List<(string, int)> ContarTemas(List<string> palavras, int quantidade)
+    internal static List<(string, int)> ContarTemas(List<string> palavras, int quantidade)
     {
         return palavras
             .Where(p => p.Length >= 4 && !PalavrasIgnoradas.Contains(p))
@@ -149,7 +149,7 @@ static class RelatorioConteudo
     }
 
     // Pega o começo do texto (umas 3 ou 4 frases) para servir de "destaque".
-    static string ExtrairDestaque(string texto)
+    internal static string ExtrairDestaque(string texto)
     {
         // Troca quebras de linha e espaços repetidos por um espaço só.
         string limpo = Regex.Replace(texto, @"\s+", " ").Trim();

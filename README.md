@@ -87,12 +87,32 @@ Esses arquivos são ignorados automaticamente nas próximas análises, para que 
 | `RelatorioConteudo.cs` | Análise do texto (palavras, temas, destaques) e geração do HTML |
 | `LeitorDeConteudo.cs` | Extração de texto de cada tipo de arquivo |
 | `FiltroDeTipos.cs` | Interpretação e aplicação do filtro por tipo |
+| `Testes/` | Projeto de testes automáticos (xUnit) |
 
 `.docx` e `.xlsx` são lidos sem biblioteca extra. Os dois formatos são arquivos `.zip` com XML dentro, e o programa abre o zip e lê o XML diretamente.
 
 ### Dependências
 
 - [PdfPig](https://github.com/UglyToad/PdfPig): leitura de texto de PDFs.
+
+## Testes automáticos
+
+O projeto tem testes automáticos com [xUnit](https://xunit.net/), na pasta `Testes/`. Para rodar todos:
+
+```
+dotnet test Testes
+```
+
+Os testes cobrem:
+
+- o filtro por tipo;
+- o reconhecimento dos relatórios gerados;
+- a análise de texto (palavras, temas e destaques);
+- a formatação de tamanhos;
+- a leitura de texto UTF-8 e ANSI, Word, PDF (inclusive corrompido) e Excel, incluindo células vazias, datas e o sistema de datas de 1904;
+- a formatação no padrão brasileiro mesmo quando o Windows está em outro idioma.
+
+Cada teste cria os próprios arquivos numa pasta temporária e apaga tudo ao final.
 
 ## Limitações conhecidas
 

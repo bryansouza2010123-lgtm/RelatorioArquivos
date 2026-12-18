@@ -5,10 +5,17 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- A pasta Testes é outro projeto: não compilar os arquivos dela junto com o programa. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Testes/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Permite que o projeto de testes use as funções marcadas como "internal". -->
+    <InternalsVisibleTo Include="RelatorioArquivos.Testes" />
   </ItemGroup>
 
 </Project>

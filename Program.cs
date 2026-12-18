@@ -6,6 +6,12 @@
 //    RelatorioConteudo.cs  -> conteúdo dos documentos (HTML)
 // ============================================================
 
+// Usa o padrão brasileiro de números e datas em TODO o programa (telas, CSV e HTML),
+// mesmo que o Windows esteja em outro idioma. Os testes em IdiomaDoComputadorTestes.cs
+// mostraram que, sem isso, num Windows em alemão as datas saíam como "15.12.2025".
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+
 // Guarda a última pasta usada, para oferecer de novo na próxima volta do menu.
 // Começa com a pasta Documentos.
 string ultimaPasta = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);

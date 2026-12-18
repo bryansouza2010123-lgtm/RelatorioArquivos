@@ -13,7 +13,7 @@ record Planilha(string Nome, List<string[]> Linhas);
 
 // "enum" é uma lista fechada de opções com nome.
 // Fica muito mais legível escrever TipoDeData.Hora do que usar números soltos (0, 1, 2...).
-enum TipoDeData { NaoEData, Data, Hora, DataHora }
+public enum TipoDeData { NaoEData, Data, Hora, DataHora }
 
 // "static class" = uma classe que só agrupa funções; não precisamos criar objetos dela.
 static class LeitorDeConteudo
@@ -50,6 +50,11 @@ static class LeitorDeConteudo
     //  vez só em sharedStrings.xml, e a célula guarda só o número dele
     //  na lista. Ex.: a célula diz "3", que significa "o 4º texto da lista".
     // ============================================================
+    // Padrão brasileiro (vírgula decimal, data dd/MM/yyyy), usado sempre,
+    // seja qual for o idioma do Windows. Sem isso, num Windows em alemão
+    // a data sairia "15.12.2025" e, em inglês, o número sairia "1234.5".
+    static readonly CultureInfo Brasil = CultureInfo.GetCultureInfo("pt-BR");
+
     static readonly XNamespace nsPlanilha = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     static readonly XNamespace nsRelacao = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     static readonly XNamespace nsPacote = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -183,7 +188,7 @@ static class LeitorDeConteudo
     }
 
     // Formatos que já vêm prontos no Excel têm números fixos (definidos pela Microsoft).
-    static TipoDeData ClassificarFormatoPronto(int id) => id switch
+    internal static TipoDeData ClassificarFormatoPronto(int id) => id switch
     {
         >= 14 and <= 17 => TipoDeData.Data,        // ex.: 14 = data curta (15/12/2025)
         >= 18 and <= 21 => TipoDeData.Hora,        // ex.: 20 = 18:00
@@ -197,7 +202,7 @@ static class LeitorDeConteudo
     // Tem "d" ou "y" (dia/ano)? É data. Tem "h" ou "s" (hora/segundo)? É hora.
     // Antes, removemos textos entre aspas ("dias") e entre colchetes ([Red]),
     // senão o "d" de "dias" faria um número comum parecer data.
-    static TipoDeData ClassificarFormatoPersonalizado(string codigo)
+    internal static TipoDeData ClassificarFormatoPersonalizado(string codigo)
     {
         string limpo = Regex.Replace(codigo, "\"[^\"]*\"|\\[[^\\]]*\\]|\\\\.", "").ToLower();
         bool temData = limpo.Contains('d') || limpo.Contains('y');
@@ -209,7 +214,7 @@ static class LeitorDeConteudo
         return TipoDeData.NaoEData;
     }
 
-    static string FormatarData(string valor, TipoDeData tipo, bool usa1904)
+    internal static string FormatarData(string valor, TipoDeData tipo, bool usa1904)
     {
         if (!double.TryParse(valor, NumberStyles.Float, CultureInfo.InvariantCulture, out double dias))
             return valor;
@@ -222,9 +227,9 @@ static class LeitorDeConteudo
             DateTime data = DateTime.FromOADate(dias);
             return tipo switch
             {
-                TipoDeData.Data => data.ToString("dd/MM/yyyy"),
-                TipoDeData.Hora => data.ToString("HH:mm"),
-                _ => data.ToString("dd/MM/yyyy HH:mm")
+                TipoDeData.Data => data.ToString("dd/MM/yyyy", Brasil),
+                TipoDeData.Hora => data.ToString("HH:mm", Brasil),
+                _ => data.ToString("dd/MM/yyyy HH:mm", Brasil)
             };
         }
         catch (ArgumentException)
@@ -234,16 +239,16 @@ static class LeitorDeConteudo
     }
 
     // O Excel grava números no padrão americano ("1234.5"). Mostramos no brasileiro ("1234,5").
-    static string FormatarNumero(string valor)
+    internal static string FormatarNumero(string valor)
     {
         if (double.TryParse(valor, NumberStyles.Float, CultureInfo.InvariantCulture, out double numero))
-            return Math.Round(numero, 10).ToString(CultureInfo.GetCultureInfo("pt-BR"));
+            return Math.Round(numero, 10).ToString(Brasil);
         return valor;
     }
 
     // Converte a letra da coluna em número: "A5" -> 1, "C5" -> 3, "AA5" -> 27.
     // Funciona como contar em "base 26": cada letra a mais multiplica por 26.
-    static int NumeroDaColuna(string referencia)
+    internal static int NumeroDaColuna(string referencia)
     {
         int coluna = 0;
         foreach (char letra in referencia.TakeWhile(char.IsLetter))

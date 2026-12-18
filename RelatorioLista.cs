@@ -107,7 +107,7 @@ static class RelatorioLista
     // ============================================================
 
     // Transforma bytes em algo legível: 1536 -> "1,5 KB"
-    static string FormatarTamanho(long bytes)
+    internal static string FormatarTamanho(long bytes)
     {
         string[] unidades = { "B", "KB", "MB", "GB", "TB" };
         double tamanho = bytes;
@@ -117,11 +117,12 @@ static class RelatorioLista
             tamanho /= 1024;
             i++;
         }
-        return $"{tamanho:0.#} {unidades[i]}";
+        // Formato brasileiro fixo (vírgula decimal), seja qual for o idioma do Windows.
+        return tamanho.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + " " + unidades[i];
     }
 
     // Corta nomes muito longos para não bagunçar as colunas.
-    static string Encurtar(string texto, int maximo)
+    internal static string Encurtar(string texto, int maximo)
     {
         return texto.Length <= maximo ? texto : texto[..(maximo - 3)] + "...";
     }
