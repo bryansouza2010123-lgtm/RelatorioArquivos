@@ -1,0 +1,41 @@
+# ============================================================
+#  GitHub Actions: roda os testes automaticamente.
+#  Arquivo no formato YAML: a INDENTAÇÃO (espaços) define a estrutura,
+#  como os parênteses e chaves no C#. Use sempre espaços, nunca Tab.
+# ============================================================
+name: Testes
+
+# QUANDO rodar:
+on:
+  push:              # a cada git push
+  pull_request:      # e em pull requests
+  workflow_dispatch: # e também pelo botão "Run workflow" no site do GitHub
+
+jobs:
+  testes:
+    # "matrix" = repetir o mesmo trabalho em vários computadores.
+    # Testamos no Windows (onde o programa é usado) e no Linux.
+    # O Linux do GitHub roda em inglês: ótimo para pegar erros de idioma.
+    strategy:
+      fail-fast: false   # se um sistema falhar, continua o outro (para ver os dois resultados)
+      matrix:
+        sistema: [windows-latest, ubuntu-latest]
+
+    runs-on: ${{ matrix.sistema }}
+    name: Testes (${{ matrix.sistema }})
+
+    # PASSOS, executados em ordem num computador novo e vazio do GitHub:
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+
+      - name: Instalar o .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Compilar o programa
+        run: dotnet build RelatorioArquivos.csproj
+
+      - name: Rodar os testes
+        run: dotnet test Testes --logger "console;verbosity=normal"

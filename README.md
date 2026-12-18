@@ -1,5 +1,7 @@
 # RelatorioArquivos
 
+[![Testes](https://github.com/bryansouza2010123-lgtm/RelatorioArquivos/actions/workflows/testes.yml/badge.svg)](https://github.com/bryansouza2010123-lgtm/RelatorioArquivos/actions/workflows/testes.yml)
+
 Programa de console em C# (.NET) que analisa uma pasta do computador e gera relatórios sobre os arquivos que ela contém.
 
 Ele faz dois tipos de relatório:
@@ -113,6 +115,8 @@ Os testes cobrem:
 - a formatação no padrão brasileiro mesmo quando o Windows está em outro idioma.
 
 Cada teste cria os próprios arquivos numa pasta temporária e apaga tudo ao final.
+
+Os testes também rodam sozinhos no GitHub Actions a cada `git push`, no Windows e no Linux (configuração em `.github/workflows/testes.yml`). O selo no topo desta página mostra o resultado da última execução.
 
 ## Limitações conhecidas
 
