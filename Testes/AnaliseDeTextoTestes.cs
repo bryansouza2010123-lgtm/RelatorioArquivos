@@ -6,6 +6,7 @@ public class AnaliseDeTextoTestes
     [Theory]
     [InlineData("relatorio_20261217_203026.csv", true)]
     [InlineData("relatorio_conteudo_20261217_203026.html", true)]
+    [InlineData("relatorio_20261217_203026.html", true)]          // HTML do relatório de lista
     [InlineData("relatorio_anual.docx", false)]       // documento de verdade: NÃO pode ser ignorado
     [InlineData("relatorio_vendas.csv", false)]
     [InlineData("relatorio_20261217.csv", false)]     // formato de data incompleto

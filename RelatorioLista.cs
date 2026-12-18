@@ -87,8 +87,12 @@ static class RelatorioLista
             Console.WriteLine($"  Esses arquivos somam {FormatarTamanho(totalMaiores)} de {FormatarTamanho(totalGeral)} ({percentual:0.#}% do total).");
         }
 
+        // O mesmo "carimbo" de data e hora nos dois arquivos (CSV e HTML),
+        // para ficar claro que são do mesmo relatório.
+        string carimbo = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+
         // 5) SALVAR O RELATÓRIO EM CSV (abre no Excel)
-        string caminhoCsv = Path.Combine(pasta, $"relatorio_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
+        string caminhoCsv = Path.Combine(pasta, $"relatorio_{carimbo}.csv");
         var linhas = new List<string> { "Nome;Pasta;Extensao;TamanhoBytes;ModificadoEm" };
         foreach (FileInfo arquivo in arquivos)
         {
@@ -98,8 +102,108 @@ static class RelatorioLista
         }
         File.WriteAllLines(caminhoCsv, linhas, System.Text.Encoding.UTF8);
 
+        // 6) SALVAR O RELATÓRIO EM HTML (para ver no navegador ou apresentar)
+        string caminhoHtml = Path.Combine(pasta, $"relatorio_{carimbo}.html");
+        File.WriteAllText(caminhoHtml, MontarHtml(pasta, arquivos, incluirSubpastas, filtro), System.Text.Encoding.UTF8);
+
         Console.WriteLine();
         Console.WriteLine($"Relatório salvo em: {caminhoCsv}");
+        Console.WriteLine($"Relatório salvo em: {caminhoHtml}");
+        HtmlComum.PerguntarSeAbre(caminhoHtml);
+    }
+
+    // ============================================================
+    //  RELATÓRIO EM HTML
+    //  Mesmas informações da tela, organizadas em cartões e tabelas.
+    //  "internal" para os testes poderem conferir o HTML gerado.
+    // ============================================================
+    static readonly System.Globalization.CultureInfo Brasil = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+
+    internal static string MontarHtml(string pasta, FileInfo[] arquivos, bool incluirSubpastas, HashSet<string> filtro)
+    {
+        static string H(string s) => HtmlComum.H(s);
+        string Relativo(FileInfo a) => Path.GetRelativePath(pasta, a.FullName);
+        // Valores muito pequenos (mas maiores que zero) aparecem como "< 0,1%", e não "0%".
+        static string Percentual(double valor) =>
+            valor > 0 && valor < 0.1 ? "&lt; 0,1%" : valor.ToString("0.#", Brasil) + "%";
+
+        long totalGeral = arquivos.Sum(a => a.Length);
+        var sb = new System.Text.StringBuilder();
+
+        sb.Append(HtmlComum.Inicio("Relatório de Arquivos", new DirectoryInfo(pasta).Name,
+            $"Pasta: {pasta}",
+            $"Subpastas incluídas: {(incluirSubpastas ? "sim" : "não")}",
+            $"Tipos incluídos: {FiltroDeTipos.Descrever(filtro)}"));
+
+        if (arquivos.Length == 0)
+        {
+            sb.Append("<p class=\"aviso\">Nenhum arquivo encontrado com essas opções.</p>");
+            sb.Append(HtmlComum.Fim());
+            return sb.ToString();
+        }
+
+        // ---------- CARTÕES ----------
+        var grupos = arquivos
+            .GroupBy(a => string.IsNullOrEmpty(a.Extension) ? "(sem extensão)" : a.Extension.ToLower())
+            .Select(g => (Tipo: g.Key, Quantidade: g.Count(), Tamanho: g.Sum(a => a.Length)))
+            .OrderByDescending(g => g.Tamanho)
+            .ToList();
+        var maior = arquivos.MaxBy(a => a.Length)!;
+
+        sb.Append("<div class=\"cartoes\">");
+        sb.Append(HtmlComum.Cartao(arquivos.Length.ToString("N0", Brasil), "arquivos"));
+        sb.Append(HtmlComum.Cartao(FormatarTamanho(totalGeral), "tamanho total"));
+        sb.Append(HtmlComum.Cartao(grupos.Count.ToString(), "tipos de arquivo"));
+        sb.Append(HtmlComum.Cartao(FormatarTamanho(maior.Length), $"maior arquivo: {maior.Name}"));
+        sb.Append("</div>");
+
+        // ---------- ESPAÇO POR TIPO ----------
+        // A barra mostra quanto cada tipo ocupa em relação ao tipo que mais ocupa.
+        sb.Append("<h2>Espaço por tipo</h2><table class=\"larga\">");
+        sb.Append("<tr><th>Tipo</th><th class=\"numero\">Arquivos</th><th class=\"numero\">Tamanho</th><th class=\"numero\">% do espaço</th><th></th></tr>");
+        long maiorGrupo = Math.Max(1, grupos[0].Tamanho);
+        foreach (var (tipo, quantidade, tamanho) in grupos)
+        {
+            double fatia = totalGeral > 0 ? (double)tamanho / totalGeral * 100 : 0;
+            long largura = tamanho * 100 / maiorGrupo;
+            sb.Append($"<tr><td>{H(tipo)}</td><td class=\"numero\">{quantidade}</td><td class=\"numero\">{FormatarTamanho(tamanho)}</td>");
+            sb.Append($"<td class=\"numero\">{Percentual(fatia)}</td><td class=\"barra-celula\"><span style=\"width:{largura}%\"></span></td></tr>");
+        }
+        sb.Append("</table>");
+
+        // ---------- 10 MAIORES ----------
+        var maiores = arquivos.OrderByDescending(a => a.Length).Take(10).ToList();
+        long totalMaiores = maiores.Sum(a => a.Length);
+        sb.Append($"<h2>Os {maiores.Count} maiores arquivos</h2><table class=\"larga\">");
+        sb.Append("<tr><th class=\"numero\">#</th><th>Arquivo</th><th class=\"numero\">Tamanho</th><th class=\"numero\">% do total</th></tr>");
+        int posicao = 1;
+        foreach (var arquivo in maiores)
+        {
+            double fatia = totalGeral > 0 ? (double)arquivo.Length / totalGeral * 100 : 0;
+            sb.Append($"<tr><td class=\"numero\">{posicao}</td><td class=\"nome\">{H(Relativo(arquivo))}</td>");
+            sb.Append($"<td class=\"numero\">{FormatarTamanho(arquivo.Length)}</td><td class=\"numero\">{Percentual(fatia)}</td></tr>");
+            posicao++;
+        }
+        sb.Append("</table>");
+        if (totalGeral > 0)
+        {
+            double fatiaMaiores = (double)totalMaiores / totalGeral * 100;
+            sb.Append($"<p>Esses arquivos somam <b>{FormatarTamanho(totalMaiores)}</b> de {FormatarTamanho(totalGeral)} ({Percentual(fatiaMaiores)} do total).</p>");
+        }
+
+        // ---------- LISTA COMPLETA ----------
+        // Fica dentro de <details> (fechado), porque pode ter milhares de linhas.
+        sb.Append($"<h2>Todos os arquivos</h2><details><summary>Mostrar a lista completa ({arquivos.Length.ToString("N0", Brasil)} arquivos)</summary>");
+        sb.Append("<table class=\"larga\"><tr><th>Arquivo</th><th class=\"numero\">Tamanho</th><th class=\"numero\">Modificado em</th></tr>");
+        foreach (var arquivo in arquivos.OrderBy(a => Relativo(a), StringComparer.OrdinalIgnoreCase))
+        {
+            sb.Append($"<tr><td class=\"nome\">{H(Relativo(arquivo))}</td><td class=\"numero\">{FormatarTamanho(arquivo.Length)}</td>");
+            sb.Append($"<td class=\"numero\">{arquivo.LastWriteTime.ToString("dd/MM/yyyy HH:mm", Brasil)}</td></tr>");
+        }
+        sb.Append("</table></details>");
+
+        sb.Append(HtmlComum.Fim());
+        return sb.ToString();
     }
 
     // ============================================================

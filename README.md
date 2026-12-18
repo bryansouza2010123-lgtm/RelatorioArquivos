@@ -6,7 +6,7 @@ Programa de console em C# (.NET) que analisa uma pasta do computador e gera rela
 
 Ele faz dois tipos de relatório:
 
-- **Lista de arquivos:** nomes, tamanhos, datas, resumo por tipo e os 10 maiores arquivos. Gera também um CSV que abre no Excel.
+- **Lista de arquivos:** nomes, tamanhos, datas, espaço ocupado por tipo e os 10 maiores arquivos. Gera uma página HTML (com cartões, tabelas e barras) e um CSV que abre no Excel.
 - **Conteúdo dos documentos:** lê o texto de dentro dos arquivos e monta uma página HTML pronta para apresentar, com resumo executivo, principais temas e uma prévia de cada documento.
 
 ## Funcionalidades
@@ -75,7 +75,7 @@ Os relatórios são salvos **dentro da pasta analisada**:
 
 | Relatório | Arquivo gerado |
 |---|---|
-| Lista de arquivos | `relatorio_AAAAMMDD_HHMMSS.csv` |
+| Lista de arquivos | `relatorio_AAAAMMDD_HHMMSS.html` e `relatorio_AAAAMMDD_HHMMSS.csv` |
 | Conteúdo dos documentos | `relatorio_conteudo_AAAAMMDD_HHMMSS.html` |
 
 Esses arquivos são ignorados automaticamente nas próximas análises, para que um relatório não apareça dentro do outro.
@@ -85,10 +85,11 @@ Esses arquivos são ignorados automaticamente nas próximas análises, para que 
 | Arquivo | Responsabilidade |
 |---|---|
 | `Program.cs` | Menu principal e perguntas ao usuário |
-| `RelatorioLista.cs` | Relatório de lista de arquivos e exportação CSV |
+| `RelatorioLista.cs` | Relatório de lista de arquivos (tela, HTML e CSV) |
 | `RelatorioConteudo.cs` | Análise do texto (palavras, temas, destaques) e geração do HTML |
 | `LeitorDeConteudo.cs` | Extração de texto de cada tipo de arquivo |
 | `FiltroDeTipos.cs` | Interpretação e aplicação do filtro por tipo |
+| `HtmlComum.cs` | Visual (CSS), cabeçalho e rodapé compartilhados pelos dois relatórios HTML |
 | `Testes/` | Projeto de testes automáticos (xUnit) |
 
 `.docx` e `.xlsx` são lidos sem biblioteca extra. Os dois formatos são arquivos `.zip` com XML dentro, e o programa abre o zip e lê o XML diretamente.

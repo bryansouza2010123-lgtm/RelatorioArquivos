@@ -3,8 +3,6 @@
 //  Lê o conteúdo de todos os documentos de uma pasta, analisa
 //  e gera um relatório em HTML pronto para apresentar.
 // ============================================================
-using System.Diagnostics;               // para abrir o navegador
-using System.Net;                       // WebUtility.HtmlEncode
 using System.Text;                      // StringBuilder
 using System.Text.RegularExpressions;   // Regex: procurar padrões em textos
 
@@ -115,12 +113,7 @@ static class RelatorioConteudo
         if (comErro.Count > 0) Console.WriteLine($"{comErro.Count} arquivo(s) não puderam ser lidos (listados no relatório).");
         Console.WriteLine($"Relatório salvo em: {caminho}");
 
-        Console.Write("Abrir no navegador agora? (s/n): ");
-        if (Console.ReadLine()?.Trim().ToLower() == "s")
-        {
-            // UseShellExecute = true faz o Windows abrir o arquivo com o programa padrão (o navegador).
-            Process.Start(new ProcessStartInfo(caminho) { UseShellExecute = true });
-        }
+        HtmlComum.PerguntarSeAbre(caminho);
     }
 
     // ============================================================
@@ -167,7 +160,7 @@ static class RelatorioConteudo
     static string MontarHtml(string pasta, List<Documento> docs, List<string> ignorados, List<string> comErro, HashSet<string> filtro)
     {
         // Atalho para proteger textos dentro do HTML (ex.: transforma "<" em "&lt;").
-        static string H(string s) => WebUtility.HtmlEncode(s);
+        static string H(string s) => HtmlComum.H(s);
 
         int totalPalavras = docs.Sum(d => d.Palavras);
         int minutosLeitura = Math.Max(1, (int)Math.Round(totalPalavras / 200.0)); // ~200 palavras por minuto
@@ -177,59 +170,17 @@ static class RelatorioConteudo
         var maior = docs.OrderByDescending(d => d.Palavras).First();
 
         var sb = new StringBuilder();
+        // Início da página e cartões: partes comuns, que ficam em HtmlComum.cs.
+        sb.Append(HtmlComum.Inicio("Relatório de Conteúdo", new DirectoryInfo(pasta).Name,
+            $"Pasta: {pasta}", $"Tipos incluídos: {FiltroDeTipos.Descrever(filtro)}"));
+        sb.Append("<div class=\"cartoes\">");
+        sb.Append(HtmlComum.Cartao(docs.Count.ToString(), "documentos analisados"));
+        sb.Append(HtmlComum.Cartao(totalPalavras.ToString("N0"), "palavras no total"));
+        sb.Append(HtmlComum.Cartao($"~{minutosLeitura} min", "tempo de leitura"));
+        sb.Append(HtmlComum.Cartao(porTipo.Count.ToString(), "tipos de arquivo"));
+        sb.Append("</div>");
+
         sb.Append($$"""
-            <!DOCTYPE html>
-            <html lang="pt-BR">
-            <head>
-            <meta charset="utf-8">
-            <title>Relatório de Conteúdo — {{H(new DirectoryInfo(pasta).Name)}}</title>
-            <style>
-              body { font-family: "Segoe UI", Arial, sans-serif; background:#f4f6f9; color:#1f2937; margin:0; }
-              .pagina { max-width: 960px; margin: 0 auto; padding: 40px 24px; }
-              header { background:#1e3a5f; color:white; padding:40px; border-radius:12px; }
-              header h1 { margin:0 0 8px; font-size:32px; }
-              header p { margin:0; opacity:.85; overflow-wrap:anywhere; }
-              h2 { color:#1e3a5f; border-bottom:2px solid #d0d7e2; padding-bottom:6px; margin-top:40px; }
-              .cartoes { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px,1fr)); gap:16px; margin-top:24px; }
-              .cartao { background:white; border-radius:10px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-              .cartao .numero { font-size:28px; font-weight:700; color:#1e3a5f; }
-              .cartao .rotulo { font-size:13px; color:#6b7280; }
-              .resumo { background:white; border-left:5px solid #2f6db3; padding:20px 24px; border-radius:8px; line-height:1.6; }
-              .tema { display:flex; align-items:center; gap:12px; margin:6px 0; }
-              .tema .nome { width:130px; flex-shrink:0; text-align:right; font-weight:600; }
-              .tema .trilho { flex:1; }
-              .tema .barra { display:block; height:18px; background:#2f6db3; border-radius:4px; }
-              .tema .vezes { color:#6b7280; font-size:13px; }
-              .doc { background:white; border-radius:10px; padding:24px; margin:16px 0; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-              .doc h3 { margin:0 0 6px; }
-              .selo { display:inline-block; background:#e0ebf7; color:#1e3a5f; font-size:12px; font-weight:700; padding:2px 8px; border-radius:10px; margin-right:6px; }
-              .doc .destaque { font-style:italic; color:#374151; border-left:3px solid #d0d7e2; padding-left:12px; line-height:1.5; }
-              .doc h4 { margin:18px 0 0; color:#1e3a5f; }
-              table { border-collapse:collapse; margin-top:10px; font-size:13px; }
-              th, td { border:1px solid #d0d7e2; padding:4px 10px; text-align:left; }
-              th { background:#e0ebf7; }
-              details { background:white; border-radius:8px; padding:12px 16px; margin:8px 0; }
-              details pre { white-space:pre-wrap; font-family:inherit; font-size:14px; }
-              .aviso { color:#92400e; background:#fef3c7; padding:12px 16px; border-radius:8px; }
-              footer { text-align:center; color:#9ca3af; font-size:12px; margin-top:40px; }
-              @media print { body { background:white; } .doc, .cartao { box-shadow:none; border:1px solid #ddd; } }
-            </style>
-            </head>
-            <body><div class="pagina">
-            <header>
-              <h1>Relatório de Conteúdo</h1>
-              <p>Pasta: {{H(pasta)}}</p>
-              <p>Tipos incluídos: {{H(FiltroDeTipos.Descrever(filtro))}}</p>
-              <p>Gerado em {{DateTime.Now:dd/MM/yyyy 'às' HH:mm}}</p>
-            </header>
-
-            <div class="cartoes">
-              <div class="cartao"><div class="numero">{{docs.Count}}</div><div class="rotulo">documentos analisados</div></div>
-              <div class="cartao"><div class="numero">{{totalPalavras:N0}}</div><div class="rotulo">palavras no total</div></div>
-              <div class="cartao"><div class="numero">~{{minutosLeitura}} min</div><div class="rotulo">tempo de leitura</div></div>
-              <div class="cartao"><div class="numero">{{porTipo.Count}}</div><div class="rotulo">tipos de arquivo</div></div>
-            </div>
-
             <h2>Resumo executivo</h2>
             <div class="resumo">
               Foram analisados <b>{{docs.Count}} documentos</b> ({{H(string.Join(", ", porTipo))}}),
@@ -287,7 +238,7 @@ static class RelatorioConteudo
                 sb.Append($"""<p class="aviso">Arquivos que não puderam ser lidos: {H(string.Join("; ", comErro))}</p>""");
         }
 
-        sb.Append("<footer>Gerado pelo RelatorioArquivos</footer></div></body></html>");
+        sb.Append(HtmlComum.Fim());
         return sb.ToString();
     }
 
@@ -308,7 +259,7 @@ static class RelatorioConteudo
     // Serve tanto para CSV quanto para cada aba do Excel: escrevemos uma vez, usamos duas.
     static string TabelaHtml(List<string[]> linhas)
     {
-        static string H(string s) => WebUtility.HtmlEncode(s);
+        static string H(string s) => HtmlComum.H(s);
         if (linhas.Count == 0) return "<p><i>(sem dados)</i></p>";
 
         var cabecalho = linhas[0];
