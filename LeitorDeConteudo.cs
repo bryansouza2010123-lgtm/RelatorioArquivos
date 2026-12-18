@@ -4,11 +4,16 @@
 // ============================================================
 using System.Globalization;     // para formatar números no padrão brasileiro (1234,5)
 using System.IO.Compression;   // para abrir arquivos .zip (o .docx e o .xlsx são zips!)
+using System.Text.RegularExpressions; // Regex: procurar padrões em textos
 using System.Xml.Linq;         // para ler XML
 using UglyToad.PdfPig;         // biblioteca PdfPig, que lê PDFs
 
 // Uma aba de planilha: o nome dela e suas linhas (cada linha é uma lista de células).
 record Planilha(string Nome, List<string[]> Linhas);
+
+// "enum" é uma lista fechada de opções com nome.
+// Fica muito mais legível escrever TipoDeData.Hora do que usar números soltos (0, 1, 2...).
+enum TipoDeData { NaoEData, Data, Hora, DataHora }
 
 // "static class" = uma classe que só agrupa funções; não precisamos criar objetos dela.
 static class LeitorDeConteudo
@@ -69,9 +74,18 @@ static class LeitorDeConteudo
             .Descendants(nsPacote + "Relationship")
             .ToDictionary(r => (string)r.Attribute("Id")!, r => (string)r.Attribute("Target")!);
 
-        // 3) Percorre as abas na ordem em que aparecem no Excel.
+        // 3) Descobre quais estilos de célula são datas/horas (ver LerFormatosDeData).
+        List<TipoDeData> estilos = LerFormatosDeData(zip);
+
+        // Detalhe raro: planilhas antigas do Excel para Mac contam os dias a partir de 1904,
+        // e não de 1900. O workbook.xml avisa isso com date1904="1".
+        var workbook = CarregarXml(zip.GetEntry("xl/workbook.xml")!);
+        string? data1904 = (string?)workbook.Descendants(nsPlanilha + "workbookPr").FirstOrDefault()?.Attribute("date1904");
+        bool usa1904 = data1904 == "1" || data1904 == "true";
+
+        // 4) Percorre as abas na ordem em que aparecem no Excel.
         var planilhas = new List<Planilha>();
-        foreach (var aba in CarregarXml(zip.GetEntry("xl/workbook.xml")!).Descendants(nsPlanilha + "sheet"))
+        foreach (var aba in workbook.Descendants(nsPlanilha + "sheet"))
         {
             string nome = (string)aba.Attribute("name")!;
             string alvo = arquivoDaAba[(string)aba.Attribute(nsRelacao + "id")!];
@@ -95,7 +109,7 @@ static class LeitorDeConteudo
                         int coluna = NumeroDaColuna(referencia);
                         while (celulas.Count < coluna - 1) celulas.Add("");
                     }
-                    celulas.Add(ValorDaCelula(celula, textos));
+                    celulas.Add(ValorDaCelula(celula, textos, estilos, usa1904));
                 }
                 // Só guarda linhas que tenham algum conteúdo.
                 if (celulas.Any(v => v != "")) linhas.Add(celulas.ToArray());
@@ -114,18 +128,109 @@ static class LeitorDeConteudo
     }
 
     // Lê o valor de uma célula conforme o tipo dela (atributo "t").
-    static string ValorDaCelula(XElement celula, List<string> textos)
+    static string ValorDaCelula(XElement celula, List<string> textos, List<TipoDeData> estilos, bool usa1904)
     {
         string tipo = (string?)celula.Attribute("t") ?? "";
         string valor = (string?)celula.Element(nsPlanilha + "v") ?? "";
+
+        // O atributo "s" diz qual estilo (formatação) a célula usa. Se for de data, convertemos.
+        TipoDeData tipoDeData = TipoDeData.NaoEData;
+        if (int.TryParse((string?)celula.Attribute("s"), out int estilo) && estilo < estilos.Count)
+            tipoDeData = estilos[estilo];
 
         return tipo switch
         {
             "s" => int.TryParse(valor, out int i) && i < textos.Count ? textos[i] : "",  // texto compartilhado
             "inlineStr" => string.Concat(celula.Descendants(nsPlanilha + "t").Select(t => t.Value)), // texto direto
             "b" => valor == "1" ? "VERDADEIRO" : "FALSO",                                  // verdadeiro/falso
+            _ when tipoDeData != TipoDeData.NaoEData => FormatarData(valor, tipoDeData, usa1904), // número que é data
             _ => FormatarNumero(valor)                                                    // número (ou fórmula)
         };
+    }
+
+    // ============================================================
+    //  DATAS NO EXCEL
+    //  O Excel guarda datas como NÚMEROS: a quantidade de dias desde 1900.
+    //    46006    = 15/12/2025
+    //    46006,5  = 15/12/2025 12:00 (a parte depois da vírgula é a fração do dia)
+    //    0,75     = 18:00 (só hora: 3/4 do dia)
+    //  O que diz "mostre como data" é o FORMATO da célula, guardado em xl/styles.xml:
+    //    <numFmts>  formatos personalizados, ex.: id 164 = "dd/mm/yyyy hh:mm"
+    //    <cellXfs>  a lista de estilos; cada célula aponta para um deles (atributo s="2")
+    //               e cada estilo aponta para um formato (numFmtId="14").
+    // ============================================================
+    static List<TipoDeData> LerFormatosDeData(ZipArchive zip)
+    {
+        var entrada = zip.GetEntry("xl/styles.xml");
+        if (entrada == null) return new List<TipoDeData>();
+        var estilosXml = CarregarXml(entrada);
+
+        // Formatos personalizados: id -> código do formato.
+        var personalizados = estilosXml.Descendants(nsPlanilha + "numFmt")
+            .ToDictionary(f => (int)f.Attribute("numFmtId")!, f => (string?)f.Attribute("formatCode") ?? "");
+
+        // Para cada estilo da lista <cellXfs>, descobre se é data, hora ou nada.
+        var cellXfs = estilosXml.Descendants(nsPlanilha + "cellXfs").FirstOrDefault();
+        if (cellXfs == null) return new List<TipoDeData>();
+
+        return cellXfs.Elements(nsPlanilha + "xf").Select(xf =>
+        {
+            int id = (int?)xf.Attribute("numFmtId") ?? 0;
+            return personalizados.TryGetValue(id, out string? codigo)
+                ? ClassificarFormatoPersonalizado(codigo)
+                : ClassificarFormatoPronto(id);
+        }).ToList();
+    }
+
+    // Formatos que já vêm prontos no Excel têm números fixos (definidos pela Microsoft).
+    static TipoDeData ClassificarFormatoPronto(int id) => id switch
+    {
+        >= 14 and <= 17 => TipoDeData.Data,        // ex.: 14 = data curta (15/12/2025)
+        >= 18 and <= 21 => TipoDeData.Hora,        // ex.: 20 = 18:00
+        22              => TipoDeData.DataHora,    // data e hora
+        >= 45 and <= 47 => TipoDeData.Hora,        // minutos:segundos
+        >= 27 and <= 36 or >= 50 and <= 58 => TipoDeData.Data, // datas de idiomas asiáticos
+        _ => TipoDeData.NaoEData
+    };
+
+    // Formatos personalizados: olhamos o código do formato.
+    // Tem "d" ou "y" (dia/ano)? É data. Tem "h" ou "s" (hora/segundo)? É hora.
+    // Antes, removemos textos entre aspas ("dias") e entre colchetes ([Red]),
+    // senão o "d" de "dias" faria um número comum parecer data.
+    static TipoDeData ClassificarFormatoPersonalizado(string codigo)
+    {
+        string limpo = Regex.Replace(codigo, "\"[^\"]*\"|\\[[^\\]]*\\]|\\\\.", "").ToLower();
+        bool temData = limpo.Contains('d') || limpo.Contains('y');
+        bool temHora = limpo.Contains('h') || limpo.Contains('s');
+
+        if (temData && temHora) return TipoDeData.DataHora;
+        if (temData) return TipoDeData.Data;
+        if (temHora) return TipoDeData.Hora;
+        return TipoDeData.NaoEData;
+    }
+
+    static string FormatarData(string valor, TipoDeData tipo, bool usa1904)
+    {
+        if (!double.TryParse(valor, NumberStyles.Float, CultureInfo.InvariantCulture, out double dias))
+            return valor;
+        if (usa1904) dias += 1462; // diferença entre os dois "pontos de partida"
+
+        // FromOADate converte o "número de dias" do Excel em DateTime (data do C#).
+        // try/catch: um número absurdo (fora do intervalo de datas) não deve derrubar o programa.
+        try
+        {
+            DateTime data = DateTime.FromOADate(dias);
+            return tipo switch
+            {
+                TipoDeData.Data => data.ToString("dd/MM/yyyy"),
+                TipoDeData.Hora => data.ToString("HH:mm"),
+                _ => data.ToString("dd/MM/yyyy HH:mm")
+            };
+        }
+        catch (ArgumentException)
+        {
+            return FormatarNumero(valor);
+        }
     }
 
     // O Excel grava números no padrão americano ("1234.5"). Mostramos no brasileiro ("1234,5").
@@ -165,7 +270,7 @@ static class LeitorDeConteudo
         {
             var utf8Rigoroso = new System.Text.UTF8Encoding(
                 encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-            return utf8Rigoroso.GetString(bytes).TrimStart('﻿'); // remove a "marca" BOM, se houver
+            return utf8Rigoroso.GetString(bytes).TrimStart('\uFEFF'); // remove a "marca" BOM, se houver
         }
         catch (System.Text.DecoderFallbackException)
         {
